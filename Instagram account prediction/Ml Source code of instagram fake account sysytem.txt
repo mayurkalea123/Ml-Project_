@@ -1,0 +1,151 @@
+# Import necessary libraries
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+import seaborn as sns
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.linear_model import LogisticRegression Should it be
+from sklearn.svm import SVC
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.naive_bayes import GaussianNB
+from sklearn.metrics import (
+    accuracy_score, precision_score, recall_score, f1_score,
+    roc_curve, auc, confusion_matrix
+)
+
+# Try to load the data - with error handling
+try:
+    df = pd.read_csv('train.csv')
+except FileNotFoundError:
+    print("train.csv not found. Creating sample data for demonstration.")
+    np.random.seed(42)
+    n_samples = 1000
+    followers = np.random.randint(0, 5000, n_samples)
+    following = np.random.randint(0, 1000, n_samples)
+    posts = np.random.randint(0, 100, n_samples)
+    account_age = np.random.randint(1, 365, n_samples)
+    prob_fake = 1 / (1 + np.exp(-(following/100 - followers/1000 - posts/20)))
+    is_fake = np.random.binomial(1, prob_fake)
+    df = pd.DataFrame({
+        'followers': followers,
+        'following': following,
+        'posts': posts,
+        'account_age_days': account_age,
+        'is_fake': is_fake
+    })
+
+print("Dataset shape:", df.shape)
+print("\nFirst few rows:")
+print(df.head())
+
+# --------------- There are some attributes which we are taking like the followers plots posts and the accounts age and the followings from the basis of that feature we will predict whether the account is a fake or not Here we have used the correlation mat correlation hit map also Status have been made up and around for this incident only Please show the initiative----------------
+# 1. Feature Correlation Heatmap
+# -------------------------------
+plt.figure(figsize=(8,6))
+sns.heatmap(df.corr(), annot=True, cmap="coolwarm", fmt=".2f")
+plt.title("Feature Correlation Heatmap")
+plt.show()
+
+# Prepare features and target
+X = df.drop So that is the issue you know we have trained the model we are We are training this model which is based on the feature like The following followers posts and number of age means age nominal attributes numeric means in a database there are some numeric values sir that which
+X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+First we have prepare the feature and target we are gigs which will give takes input and why which predict whether that falls or real that account after that we have split the data into 80% for training and 20% for testing after that we have initialised the model
+# Scale the features
+scaler = StandardScaler()
+X_train_scaled = scaler.fit_transform(X_train)
+X_test_scaled = scaler.transform(X_test)
+
+# Initialize models
+models = {
+    "Logistic Regression": LogisticRegression(max_iter=1000, class_weight="balanced"),
+    "SVM": SVC(probability=True, class_weight="balanced"),
+    "Decision Tree": DecisionTreeClassifier(random_state=42, class_weight="balanced"),
+    "Naive Bayes": GaussianNB()
+}
+
+# Train and evaluate models
+results = []
+
+for name, model in models.items():
+    print(f"\nTraining {name}...")
+    if name in ["Logistic Regression", "SVM"]:
+        model.fit(X_train_scaled, y_train)
+        y_pred = model.predict(X_test_scaled)
+    else:
+        model.fit(X_train, y_train)
+        y_pred = model.predict(X_test)
+
+    accuracy = accuracy_score(y_test, y_pred)
+    precision = precision_score(y_test, y_pred, zero_division=0)
+    recall = recall_score(y_test, y_pred, zero_division=0)
+    f1 = f1_score(y_test, y_pred, zero_division=0)
+
+    if hasattr(model, "predict_proba"):
+        if name in ["Logistic Regression", "SVM"]:
+            y_prob = model.predict_proba(X_test_scaled)[:,1]
+        else:
+            y_prob = model.predict_proba(X_test)[:,1]
+        fpr, tpr, _ = roc_curve(y_test, y_prob)
+        auc_score = auc(fpr, tpr)
+    else:
+        auc_score = np.nan
+
+    results.append({
+        "Model": name,
+        "Accuracy": accuracy,
+        "Precision": precision,
+        "Recall": recall,
+        "F1-Score": f1,
+        "AUC": auc_score
+    })
+
+    # Confusion Matrix Heatmap
+    cm = confusion_matrix(y_test, y_pred)
+    plt.figure(figsize=(4,3))
+    sns.heatmap(cm, annot=True, fmt="d", cmap="Blues")
+    plt.title(f"Confusion Matrix - {name}")
+    plt.xlabel("Predicted")
+    plt.ylabel("Actual")
+    plt.show()
+
+# Results DataFrame
+results_df = pd.DataFrame(results)
+print("\n" + "="*50)
+print("Model Comparison")
+print("="*50)
+print(results_df.to_string(index=False))
+
+# -------------------------------
+# 2. Bar Chart Comparison
+# -------------------------------
+metrics = ["Accuracy", "Precision", "Recall", "F1-Score", "AUC"]
+plt.figure(figsize=(10,6))
+for metric in metrics:
+    plt.plot(results_df["Model"], results_df[metric], marker="o", label=metric)
+plt.title("Model Performance Comparison")
+plt.xlabel("Models")
+plt.ylabel("Score")
+plt.legend()
+plt.show()
+
+# -------------------------------
+# 3. ROC Curve Plot
+# -------------------------------
+plt.figure(figsize=(8,6))
+for model_name, model in models.items():
+    if model_name in ["Logistic Regression", "SVM"]:
+        y_prob = model.predict_proba(X_test_scaled)[:,1]
+    else:
+        if hasattr(model, "predict_proba"):
+            y_prob = model.predict_proba(X_test)[:,1]
+        else:
+            continue
+    fpr, tpr, _ = roc_curve(y_test, y_prob)
+    plt.plot(fpr, tpr, label=f"{model_name}")
+plt.plot([0,1],[0,1],'k--')
+plt.xlabel("False Positive Rate")
+plt.ylabel("True Positive Rate")
+plt.title("ROC Curve Comparison")
+plt.legend()
+plt.show()
